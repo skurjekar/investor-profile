@@ -536,9 +536,27 @@ footer{border-top:1px solid var(--border);padding:34px 0 46px}
         <a href="sms:+14157548756">Text</a>
       </div>
     </div>
-    <p class="disclaimer">Views expressed here are my own and do not represent those of my employer. Nothing on this site is investment advice — I share what I did, not what you should do. Real estate involves risk, including loss of principal, and past performance does not indicate future results.</p>
+    <p class="disclaimer">Views expressed here are my own and do not represent those of my employer. Nothing on this site is investment advice — I share what I did, not what you should do. Real estate involves risk, including loss of principal, and past performance does not indicate future results. This site uses privacy-friendly, cookieless analytics that count visits in aggregate. It does not use cookies, does not track you across other sites, and does not identify individual visitors.</p>
   </div>
 </footer>
 
+<!-- ============================================================
+     Cloudflare Web Analytics  —  cookieless, no consent banner needed.
+
+     TO TURN ON:
+       1. dash.cloudflare.com  →  Analytics & Logs  →  Web Analytics
+       2. "Add a site"  →  saurabhkurjekar.com
+       3. Copy the token it gives you
+       4. Paste it over YOUR_TOKEN_HERE below and delete these two
+          comment markers so the script tag goes live
+       5. git add -A && git commit -m "Enable analytics" && git push
+
+     Leaving it commented means NOTHING is tracked and no third-party
+     request is made. That is the current state.
+     ============================================================ -->
+<!--
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon='{"token": "YOUR_TOKEN_HERE"}'></script>
+-->
 </body>
 </html>
