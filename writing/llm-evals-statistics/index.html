@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your eval score is an estimate: a data scientist&#x27;s guide to LLM evals | Saurabh Kurjekar</title>
+<meta name="description" content="Confidence intervals, clustered errors, paired comparisons, judge correction and held-out sets: the statistics that make an LLM eval score worth trusting.">
+<meta name="author" content="Saurabh Kurjekar">
+<link rel="canonical" href="https://saurabhkurjekar.com/writing/llm-evals-statistics/">
+<meta property="og:title" content="Your eval score is an estimate: a data scientist&#x27;s guide to LLM evals">
+<meta property="og:description" content="Confidence intervals, clustered errors, paired comparisons, judge correction and held-out sets: the statistics that make an LLM eval score worth trusting.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://saurabhkurjekar.com/writing/llm-evals-statistics/">
+<meta property="og:site_name" content="Saurabh Kurjekar">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Inter:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/writing/writing.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="topnav-name"><a href="/">Saurabh Kurjekar</a></div>
+    <div class="topnav-links">
+      <a href="/#about">About</a>
+      <a href="/writing/">Writing</a>
+      <a href="/#track-record">Track record</a>
+      <a href="/#contact">Contact</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<article class="wrap article">
+  <header class="art-head">
+    <p class="kicker"><a href="/writing/">Writing</a> &nbsp;·&nbsp; LLM evals</p>
+    <h1>Your eval score is an estimate: a data scientist&#x27;s guide to LLM evals</h1>
+    <p class="deck">For data scientists, ML engineers and AI engineers who build or compare LLM systems. Assumes you&#x27;re comfortable with a standard error, nothing more advanced.</p>
+    <p class="art-meta">November 29, 2026 &nbsp;·&nbsp; 12 min read</p>
+  </header>
+  <div class="art-body">
+<p>Most writing about LLM evaluation focuses on what to measure: which failure modes matter, how to write a rubric, when to use code checks versus an LLM judge versus human review. That's the right place to start, and there are good product-focused guides on it.</p>
+<p>This guide is about the step after that. Once you have a score, how much should you trust it? An eval is a measurement on a sample, so it has sampling error, label error, and selection bias, the same as any other measurement a data scientist works with. The tools for handling those are standard statistics. They're just not applied very often to evals yet.</p>
+<h2>1. A score without an interval is half a result</h2>
+<p>Suppose your system gets 82% on a 200-question eval. If each question is scored pass or fail, the standard error of that score is:</p>
+<p class="formula"><code>SE = sqrt(p * (1 - p) / n) = sqrt(0.82 * 0.18 / 200) ≈ 0.027</code></p>
+<p>A 95% confidence interval is the score plus or minus 1.96 standard errors, which here is about 77% to 87%. If someone else's system scores 79% on the same set, the two scores are not distinguishable from this comparison alone.</p>
+<p>In November 2024, Anthropic published a research post and an accompanying paper by Evan Miller, "Adding Error Bars to Evals," making this case for model evaluations generally. Their first recommendation is to report the standard error of the mean, derived from the Central Limit Theorem, alongside every eval score. It's a small change to a results table and it changes how people read it.</p>
+<h2>2. Related questions aren't independent</h2>
+<p>The formula above assumes every question is an independent draw. Many evals violate this. Reading comprehension benchmarks ask several questions about the same passage. A RAG eval might ask ten questions about one document. A customer support eval might have twenty variations of the same refund scenario.</p>
+<p>Questions that share a source tend to succeed or fail together. If your system misunderstands a document, it will probably miss most of the questions about it. Treating those ten questions as ten independent observations overstates how much information you have.</p>
+<p>The fix is the one economists use for the same problem: <strong>clustered standard errors</strong>, computed at the level of the thing that was actually sampled (the passage, document, or scenario). The Anthropic post reports that clustered standard errors on popular evals can be over three times as large as naive ones. A confidence interval three times wider can turn a "clear win" into noise.</p>
+<p>Practical version: when you build an eval set, record which source each question came from. You'll need it.</p>
+<h2>3. Compare models on the same questions, and analyze the difference</h2>
+<p>When you compare two models, prompts, or retrieval setups, you usually run both on the same eval set. That's a paired design, and you should analyze it as one.</p>
+<p>Question difficulty varies a lot. Some questions nearly every model gets right; some nearly every model gets wrong. If you compute each model's score and its interval separately, that difficulty variation shows up as noise in both. If you instead compute the difference on each question and analyze the mean difference, the shared difficulty cancels out.</p>
+<p>How much this helps depends on how correlated the two systems' per-question scores are. For two systems with similar accuracy and per-question variance <code>σ²</code>, the variance of the per-question difference is:</p>
+<p class="formula"><code>Var(diff) = 2 * σ² * (1 - ρ)</code></p>
+<p>where <code>ρ</code> is the correlation between their scores on the same question. At <code>ρ = 0.5</code>, the paired analysis has half the variance of the unpaired one. The Anthropic post reports that question-level score correlations among frontier models are typically between 0.3 and 0.7.</p>
+<h2>4. How many test cases you actually need</h2>
+<p>This is the part that surprises people. Combining the above with a standard power calculation, the number of questions needed to detect a difference <code>δ</code> between two systems at 95% confidence and 80% power is approximately:</p>
+<p class="formula"><code>n ≈ 7.84 * Var(diff) / δ²</code></p>
+<p>(7.84 is (1.96 + 0.84)², the usual multiplier for those two settings.)</p>
+<p><strong>Worked example.</strong> Two systems both around 80% accuracy, so <code>σ² = 0.8 * 0.2 = 0.16</code>. Per-question correlation <code>ρ = 0.5</code>.</p>
+<ul>
+<li><code>Var(diff) = 2 * 0.16 * 0.5 = 0.16</code></li>
+<li>To detect a 3-point difference: <code>n ≈ 7.84 * 0.16 / 0.03² ≈ 1,400 questions</code></li>
+<li>Without pairing, the same calculation needs about 2,800.</li>
+</ul>
+<p>Turning it around: with a 200-question eval and a paired analysis, the smallest difference you can reliably detect under these assumptions is about 8 points. Without pairing it's about 11.</p>
+<p>That doesn't mean small eval sets are useless. A 200-question set is fine for catching a serious regression or confirming that a big change helped. It does mean a 2-point gain from a prompt tweak on 200 questions is, most of the time, not evidence of anything.</p>
+<h2>5. Reduce the noise inside each question</h2>
+<p>There's a second source of randomness besides which questions you sampled: the model's own output. Ask the same question twice and you may get different answers, and the eval score moves with it. (This is true even at temperature 0 on many inference servers, because of how requests are batched. Thinking Machines Lab published a good explanation of why in 2025.)</p>
+<p>The Anthropic post recommends two ways to reduce this component:</p>
+<ul>
+<li><strong>Resample.</strong> For evals where the model reasons step by step before answering, run each question several times and average the score per question. This shrinks the within-question variance without needing more questions.</li>
+<li><strong>Use token probabilities.</strong> For evals with a fixed set of answer choices and no step-by-step reasoning, you can often read the model's probability for the correct answer directly instead of sampling one answer, which removes the sampling noise entirely.</li>
+</ul>
+<p>When you report a score from multiple runs, say how many runs, and keep the clustering at the question level: five samples of one question are not five questions.</p>
+<h2>6. Your labels have errors too</h2>
+<p>Every eval rests on reference answers, test cases, or rubrics written by people, and those contain mistakes. On a public benchmark this can be significant.</p>
+<p>In 2024, OpenAI had 93 software developers review 1,699 random samples from SWE-bench, a widely used coding benchmark that grades a model by whether its fix passes the repository's unit tests. They flagged 38.3% of samples for underspecified problem statements and 61.1% for unit tests that may unfairly reject valid solutions. Overall, 68.3% of the samples were filtered out. The result, SWE-bench Verified, is the 500 samples the reviewers confirmed were sound.</p>
+<p>Two lessons for internal evals:</p>
+<ul>
+<li><strong>Audit a sample of your own labels.</strong> Have a second person grade 50 to 100 cases independently. Where they disagree with the reference, look at why. Some of those are model failures; some are label failures.</li>
+<li><strong>Look at failures before you trust the failure rate.</strong> When a model "fails" a case, read the output. If a meaningful share of failures are actually correct answers the reference didn't anticipate, your eval is measuring something other than what you think.</li>
+</ul>
+<h2>7. Treat the LLM judge as a classifier, and correct for it</h2>
+<p>When you use an LLM to grade outputs, your measured pass rate is a mix of the true pass rate and the judge's mistakes. A data scientist would recognize this as a classifier with a true positive rate (how often it passes good outputs) and a false positive rate (how often it passes bad ones).</p>
+<p>Validate the judge the way you'd validate any classifier: have humans label a few hundred outputs, then measure the judge's true positive and false positive rates against those labels. Agreement statistics such as Cohen's kappa are useful for an overall picture; the two rates are what you need for the next step.</p>
+<p>Once you have them, you can correct the observed pass rate. Epidemiologists have used this adjustment for decades to correct prevalence estimates from imperfect diagnostic tests (Rogan and Gladen, 1978):</p>
+<p class="formula"><code>True_rate ≈ (Observed_rate - FPR) / (TPR - FPR)</code></p>
+<p>Example: the judge passes 80% of outputs, and on your human-labeled sample it has a true positive rate of 0.90 and a false positive rate of 0.15. The corrected pass rate is <code>(0.80 - 0.15) / (0.90 - 0.15) ≈ 0.87</code>. The judge is understating quality here because it rejects some good outputs. With other error rates, it can just as easily overstate it.</p>
+<p>Two cautions. The correction is only as good as your estimates of the two rates, so the human-labeled sample needs to be large enough and drawn from the same kind of outputs. And it only works if the judge is meaningfully better than chance (TPR well above FPR).</p>
+<h2>8. If you tune on it, it's a training set</h2>
+<p>Every data scientist knows not to evaluate a model on the data it was trained on. With LLM systems, the same mistake happens in a quieter way: a team iterates on prompts, retrieval settings, and guardrails, checking the eval score after each change, until the score goes up. After enough rounds, the eval set has effectively become training data for the system's design, and the score overstates how it will do on new inputs.</p>
+<p>The public-benchmark version of this is contamination. In 2024, researchers at Scale AI built GSM1k, a new set of grade-school math problems designed to mirror the style and difficulty of the popular GSM8k benchmark. Several model families scored noticeably worse on the fresh problems, with accuracy drops of up to 8%, showing evidence of systematic overfitting. Frontier models showed minimal signs of it. They also found a positive relationship between how likely a model was to generate examples from GSM8k (a sign it had seen them) and how much worse it did on the new set.</p>
+<p>The fix for internal work is the standard one:</p>
+<ul>
+<li>Split your eval cases into a <strong>development set</strong> you iterate against and a <strong>held-out test set</strong> you check rarely, ideally only before a release decision.</li>
+<li>Refresh both periodically with new cases from production.</li>
+</ul>
+<h2>9. Make the eval set look like production</h2>
+<p>An eval set is a sample, and the question is always: a sample of what? Sets built by brainstorming tend to over-represent the cases the team thought of and under-represent the cases users actually bring.</p>
+<p>Some standard sampling practice helps:</p>
+<ul>
+<li><strong>Sample from real traffic</strong> where you can (with appropriate privacy handling), rather than writing cases from scratch.</li>
+<li><strong>Stratify</strong> by the dimensions that matter (intent, language, customer segment, input length) so rare but important categories have enough cases to measure.</li>
+<li><strong>Reweight</strong> the headline score by each stratum's share of production traffic, so a set that deliberately oversamples hard cases doesn't misrepresent overall quality.</li>
+<li><strong>Report per-stratum scores</strong> with their own intervals. An average that improves while one important segment gets worse is a common and avoidable surprise.</li>
+</ul>
+<h2>10. Expect your criteria to change</h2>
+<p>One finding from human-computer interaction research is worth knowing before you start. In a 2024 study of people building LLM evaluation criteria, Shreya Shankar and colleagues described what they called criteria drift: users need criteria to grade outputs, but grading outputs helps users define criteria.</p>
+<p>In practice, this means your first rubric will be wrong in ways you can only discover by reading outputs. Plan for a round of error analysis (read 50 to 100 outputs, write down every distinct way they fail, group them) before you lock down metrics. Then expect to revise as the product changes.</p>
+<h2>A checklist before you trust an eval result</h2>
+<ol>
+<li>Every score is reported with a confidence interval.</li>
+<li>Questions that share a source are clustered, and the interval accounts for it.</li>
+<li>Model comparisons use a paired analysis on the same questions.</li>
+<li>We know the smallest difference our eval set can detect, and we don't act on differences smaller than that.</li>
+<li>Scores from stochastic models are averaged over several runs per question, and we report how many.</li>
+<li>Someone has audited a sample of the reference labels.</li>
+<li>Our LLM judge has measured true and false positive rates against human labels.</li>
+<li>We have a held-out test set we haven't tuned against.</li>
+<li>The eval set is sampled or weighted to reflect production traffic, with per-segment scores.</li>
+<li>We've read the failures, not just counted them.</li>
+</ol>
+<h2>A closing note</h2>
+<p>None of this requires new methods. It's the same discipline data scientists apply to A/B tests and survey estimates, applied to a newer kind of output. My view, after 13 years in data science and building LLM systems at Realtor.com and Amazon, is that this is one of the most useful things a data scientist can bring to an AI team right now.</p>
+<h2>Sources</h2>
+<ul>
+<li>Anthropic, "A statistical approach to model evaluations," November 19, 2024. <a target="_blank" rel="noopener" href="https://www.anthropic.com/research/statistical-approach-to-model-evals">https://www.anthropic.com/research/statistical-approach-to-model-evals</a></li>
+<li>Evan Miller, "Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations," arXiv:2411.00640, 2024. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2411.00640">https://arxiv.org/abs/2411.00640</a></li>
+<li>OpenAI, "Introducing SWE-bench Verified," August 13, 2024. <a target="_blank" rel="noopener" href="https://openai.com/index/introducing-swe-bench-verified/">https://openai.com/index/introducing-swe-bench-verified/</a></li>
+<li>Zhang et al., "A Careful Examination of Large Language Model Performance on Grade School Arithmetic," NeurIPS 2024 Datasets and Benchmarks. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2405.00332">https://arxiv.org/abs/2405.00332</a></li>
+<li>Shankar et al., "Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences," 2024. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2404.12272">https://arxiv.org/abs/2404.12272</a></li>
+<li>Rogan and Gladen, "Estimating prevalence from the results of a screening test," American Journal of Epidemiology, 1978.</li>
+<li>Horace He and Thinking Machines Lab, "Defeating Nondeterminism in LLM Inference," September 2025. <a target="_blank" rel="noopener" href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/</a></li>
+</ul>
+  </div>
+  <div class="art-end">
+    <p>Questions or corrections? <a href="https://www.linkedin.com/in/saurabh-kurjekar">Message me on LinkedIn</a>.</p>
+    <p><a href="/writing/">&larr; All writing</a></p>
+  </div>
+</article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-l">© 2026 Saurabh Kurjekar · San Francisco, CA</div>
+      <div class="foot-links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="https://www.linkedin.com/in/saurabh-kurjekar">LinkedIn</a>
+      </div>
+    </div>
+    <p class="disclaimer">Views expressed here are my own and do not represent those of my employer. Figures are taken from the sources listed with each article and were checked against them on the date shown.</p>
+  </div>
+</footer>
+</body>
+</html>

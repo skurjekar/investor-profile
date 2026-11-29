@@ -246,6 +246,19 @@ h2{
 .c-alt a:hover{color:var(--accent)}
 
 
+/* ---------- writing ---------- */
+.w-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:900px){.w-grid{grid-template-columns:1fr}}
+.w-card{
+  display:flex;flex-direction:column;background:var(--bg-card);border:1px solid var(--border);
+  padding:26px 24px;color:var(--text);transition:border-color .3s;
+}
+.w-card:hover{border-color:rgba(201,169,110,.45);text-decoration:none}
+.w-tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.w-title{font-family:var(--serif);font-size:21px;font-weight:500;line-height:1.25;margin-bottom:12px}
+.w-desc{font-size:14.5px;color:var(--text-muted);line-height:1.65;flex:1}
+.w-meta{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);margin-top:18px}
+
 /* ---------- footer ---------- */
 footer{border-top:1px solid var(--border);padding:34px 0 46px}
 .foot{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center}
@@ -268,6 +281,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 46px}
     <div class="topnav-name"><a href="#top">Saurabh Kurjekar</a></div>
     <div class="topnav-links">
       <a href="#about">About</a>
+      <a href="#writing">Writing</a>
       <a href="#portfolio">Portfolio</a>
       <a href="#track-record">Track record</a>
       <a href="#contact">Contact</a>
@@ -333,6 +347,37 @@ footer{border-top:1px solid var(--border);padding:34px 0 46px}
         <div class="fact-row"><span class="fact-k">Markets</span><span class="fact-v">Ohio · California<br>Florida · India</span></div>
         <div class="fact-row"><span class="fact-k">Strategy</span><span class="fact-v">Long-term &amp; short-term rental</span></div>
       </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= WRITING ================= -->
+<section id="writing" class="sec-line">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Writing</p>
+      <h2>Notes on data science, ML and AI</h2>
+      <p class="sec-note">Practical guides for people who build with data and the people who work alongside them. Every figure links to its source.</p>
+    </div>
+    <div class="w-grid">
+      <a class="w-card" href="/writing/ai-and-early-career-jobs/">
+        <div class="w-tag">AI and work</div>
+        <div class="w-title">AI and early-career jobs: what the data says, and what it doesn&#x27;t</div>
+        <div class="w-desc">What Stanford&#x27;s payroll data and Yale&#x27;s labor market tracker say about AI and early-career jobs, why both can be true, and what to take from it.</div>
+        <div class="w-meta">8 min read</div>
+      </a>
+      <a class="w-card" href="/writing/measuring-ai-features/">
+        <div class="w-tag">Experimentation</div>
+        <div class="w-title">Does your AI feature actually work? A practical guide to measuring it</div>
+        <div class="w-desc">How to tell whether an AI feature or tool actually works: offline evals versus online tests, six ways AI features fool experiments, sample sizes, and a checklist.</div>
+        <div class="w-meta">12 min read</div>
+      </a>
+      <a class="w-card" href="/writing/llm-evals-statistics/">
+        <div class="w-tag">LLM evals</div>
+        <div class="w-title">Your eval score is an estimate: a data scientist&#x27;s guide to LLM evals</div>
+        <div class="w-desc">Confidence intervals, clustered errors, paired comparisons, judge correction and held-out sets: the statistics that make an LLM eval score worth trusting.</div>
+        <div class="w-meta">12 min read</div>
+      </a>
     </div>
   </div>
 </section>

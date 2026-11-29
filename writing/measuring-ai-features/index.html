@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does your AI feature actually work? A practical guide to measuring it | Saurabh Kurjekar</title>
+<meta name="description" content="How to tell whether an AI feature or tool actually works: offline evals versus online tests, six ways AI features fool experiments, sample sizes, and a checklist.">
+<meta name="author" content="Saurabh Kurjekar">
+<link rel="canonical" href="https://saurabhkurjekar.com/writing/measuring-ai-features/">
+<meta property="og:title" content="Does your AI feature actually work? A practical guide to measuring it">
+<meta property="og:description" content="How to tell whether an AI feature or tool actually works: offline evals versus online tests, six ways AI features fool experiments, sample sizes, and a checklist.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://saurabhkurjekar.com/writing/measuring-ai-features/">
+<meta property="og:site_name" content="Saurabh Kurjekar">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Inter:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/writing/writing.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="topnav-name"><a href="/">Saurabh Kurjekar</a></div>
+    <div class="topnav-links">
+      <a href="/#about">About</a>
+      <a href="/writing/">Writing</a>
+      <a href="/#track-record">Track record</a>
+      <a href="/#contact">Contact</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<article class="wrap article">
+  <header class="art-head">
+    <p class="kicker"><a href="/writing/">Writing</a> &nbsp;·&nbsp; Experimentation</p>
+    <h1>Does your AI feature actually work? A practical guide to measuring it</h1>
+    <p class="deck">For data scientists, PMs and engineering leads who need to show that an AI feature or tool is doing what everyone says it&#x27;s doing.</p>
+    <p class="art-meta">November 29, 2026 &nbsp;·&nbsp; 12 min read</p>
+  </header>
+  <div class="art-body">
+<h2>The gap between feeling faster and being faster</h2>
+<p>In early 2025, the research group METR ran a randomized controlled trial with 16 experienced open-source developers. Each developer brought real issues from repositories they already worked on, 246 issues in total, averaging about two hours each. Every issue was randomly assigned to either allow AI tools or forbid them. When AI was allowed, developers mostly used Cursor Pro with Claude 3.5 and 3.7 Sonnet, which were frontier models at the time.</p>
+<p>Before starting, the developers predicted AI would speed them up by 24%. When AI was allowed, they took 19% longer. After the study, having experienced the slowdown, they still estimated that AI had sped them up by 20%.</p>
+<p>METR ran a second round starting in August 2025, with 10 of the original developers and 47 new ones, across more than 800 tasks. This time the estimates pointed toward a speedup: about 18% faster for the returning developers and about 4% faster for the new ones. Both confidence intervals include zero. METR also said the new data is unreliable, and the reason is worth understanding. Between 30% and 50% of developers said they were choosing not to submit some tasks because they did not want to do them without AI. Some developers declined to take part at all for the same reason. METR's view is that this likely biases the measured speedup downward, and it is redesigning the study.</p>
+<p>I don't read either result as evidence that AI tools don't help. I read them as two lessons that apply to almost every AI feature I've seen evaluated:</p>
+<ol>
+<li><strong>What people report and what happens are separate measurements.</strong> Self-reported productivity is not a substitute for a controlled comparison.</li>
+<li><strong>Getting the controlled comparison right is harder than it looks.</strong> The people who benefit most from a tool are often the ones who opt out of the control group.</li>
+</ol>
+<p>The rest of this guide is about the second lesson.</p>
+<h2>Offline evals and online experiments answer different questions</h2>
+<p>There are two broad ways to measure an AI feature, and you need both.</p>
+<p><strong>Offline evaluation</strong> runs the system on a fixed set of inputs before users see it. You grade the outputs with code checks, an LLM grader, or human reviewers. It answers: <em>is this version better than the last one at the tasks we care about?</em> It's fast, cheap and repeatable, so it belongs in your development loop.</p>
+<p><strong>Online experiments</strong> (A/B tests) show the feature to a random subset of real users and compare outcomes against users who don't get it. They answer: <em>does this change what users actually do?</em> They're slower and more expensive, and they're the only way to learn whether better outputs translate into better outcomes.</p>
+<p>A model can improve on your offline eval and make no difference to users, because the cases you graded aren't the ones users hit, or because the improvement isn't one users notice. It can also look flat offline and move user outcomes, because something your eval doesn't capture, such as latency or tone, changed. Treat the offline eval as a gate and the online test as the verdict.</p>
+<h2>Start with the decision, not the metric</h2>
+<p>Before choosing metrics, write down the decision the measurement will drive. "Ship the assistant to all users if it increases the share of support cases resolved without a human, without increasing repeat contacts within 7 days" is a decision. "See how the assistant does" is not.</p>
+<p>That sentence gives you three things:</p>
+<ul>
+<li><strong>A primary metric</strong> that represents the outcome you care about (cases resolved without a human).</li>
+<li><strong>A guardrail metric</strong> that must not get worse (repeat contacts within 7 days).</li>
+<li><strong>A time window</strong> that matches how long the outcome takes to show up.</li>
+</ul>
+<p>If you can't write the sentence, the experiment will produce a number and then a debate about what it means.</p>
+<h2>Six ways AI features fool standard experiments</h2>
+<p>Everything in a normal A/B test still applies: randomize properly, fix the sample size in advance, don't stop early because the dashboard looks good. AI features add a few problems on top.</p>
+<h3>1. The output isn't deterministic, even at temperature 0</h3>
+<p>Most people know that LLMs sample their output, and that turning "temperature" down to 0 makes the model pick the most likely next token every time. Fewer people know that temperature 0 still doesn't guarantee the same answer in practice.</p>
+<p>In September 2025, Thinking Machines Lab published an investigation of this. They sent the same prompt to Qwen3-235B 1,000 times at temperature 0 and got 80 unique completions. The completions matched for the first 102 tokens and diverged at token 103. Their explanation is that the server batches your request together with other users' requests, the batch size changes with load, and the underlying math kernels don't give bit-identical results across batch sizes. They showed that kernels built to be batch-invariant produce identical outputs, at some cost in speed.</p>
+<p>What this means for measurement:</p>
+<ul>
+<li>An offline eval score has sampling noise. Run each test case several times and report the spread, not a single number.</li>
+<li>A difference of a point or two between two prompt versions may be noise. Compare against the run-to-run variation of the same version first.</li>
+<li>If you need reproducibility for debugging, log the full input and output of every call rather than assuming you can regenerate them.</li>
+</ul>
+<h3>2. Engagement can rise for the wrong reasons</h3>
+<p>Classic product metrics like messages per session, time in feature, or clicks are ambiguous for AI features. A user who sends eight messages to a chatbot might be delighted, or might be failing to get an answer and rephrasing the question seven times.</p>
+<p>Prefer metrics that measure whether the user got what they came for:</p>
+<ul>
+<li>Task completed (form submitted, case resolved, code merged, search ended in a click and no follow-up search).</li>
+<li>Downstream outcome (conversion, retention at 28 days, repeat contact rate).</li>
+<li>Explicit quality signals where you have them (thumbs down, edits to generated text, escalation to a human).</li>
+</ul>
+<p>Then treat engagement metrics as diagnostics, not goals.</p>
+<h3>3. Novelty and learning effects pull in opposite directions</h3>
+<p>New features get extra attention at launch because they're new. That novelty effect can make an AI feature look better in week one than it will in month three. The opposite also happens: people need time to learn how to use a tool well, so early results can understate the long-run effect. METR's returning developers, who had more experience with AI tools by the second round, showed a larger estimated speedup than new recruits, although with wide intervals.</p>
+<p>Plot the treatment effect by days since first exposure. If the line is falling, you're looking at novelty. If it's rising, you're looking at learning. If you can only run a short test, say which way you expect it to drift and why.</p>
+<h3>4. Comparing adopters to non-adopters is not an experiment</h3>
+<p>The most common analysis I see for internal AI tools is: "people who use the tool ship more than people who don't." The people who adopt a new tool early are usually different from those who don't. They may be more senior, more motivated, or working on different kinds of tasks. The comparison measures that difference, not the tool.</p>
+<p>METR's 2026 problem is a version of the same thing. Once developers could choose which tasks entered the study, the tasks were no longer a random sample of their work.</p>
+<p>If you can't randomize who gets access, randomize something else: which tasks, which weeks, or which teams get the tool first, in a staggered rollout. If none of that is possible, at least compare the same people before and after access, against a group that got access later.</p>
+<h3>5. Cost and latency are part of the treatment</h3>
+<p>An AI feature that waits several seconds for a model response is a different product from the same feature with an instant response. And every call costs money. If the treatment group's experience includes a slower page and a per-request inference bill, both belong in the readout.</p>
+<p>A useful summary metric is <strong>cost per successful outcome</strong>:</p>
+<p class="formula"><code>Cost_per_success = (Inference_cost + Human_review_cost) / Successful_outcomes</code></p>
+<p>A feature that lifts success by 3% while tripling cost per success may still be worth shipping, but that should be a decision someone makes knowingly.</p>
+<h3>6. The model can change under you</h3>
+<p>Model providers update models, and teams update prompts. If either changes during the experiment, you're measuring a mix of two treatments. Pin a specific model version for the duration of the test, freeze the prompt, and log both with every request.</p>
+<h2>Most ideas don't win, so plan for a small effect</h2>
+<p>Ron Kohavi and colleagues at Microsoft reported that of the ideas tested on Microsoft's experimentation platform, only about one third improved the metrics they were designed to improve. Another third had no significant effect and the remaining third made things worse. In mature, heavily optimized products like Bing, they found the success rate lower still.</p>
+<p>AI features aren't exempt. If anything, the excitement around them makes it more important to set expectations before the results come in. Plan for a modest effect, and size the experiment so you can detect it.</p>
+<h3>How many users you need</h3>
+<p>A common rule of thumb for a two-group test at 95% confidence and 80% power is:</p>
+<p class="formula"><code>n_per_group ≈ 16 * Variance / MDE^2</code></p>
+<p>where <code>MDE</code> is the minimum detectable effect, the smallest difference you'd want to be able to see, in the same units as the metric. For a conversion rate <code>p</code>, the variance is <code>p * (1 - p)</code>.</p>
+<p>Example: your baseline task success rate is 40%, and you want to detect an absolute lift of 2 percentage points.</p>
+<ul>
+<li>Variance = 0.40 * 0.60 = 0.24</li>
+<li>n_per_group ≈ 16 * 0.24 / 0.02^2 = 9,600</li>
+</ul>
+<p>So about 9,600 users per group, around 19,200 in total. If you halve the effect you want to detect, you need four times as many users. That's why "let's run it for a week and see" so often ends in an inconclusive result.</p>
+<h3>Getting more out of the users you have</h3>
+<p>The most widely used variance reduction technique in industry is CUPED, introduced by Deng, Xu, Kohavi and Walker at Microsoft in 2013. The idea is to use each user's behavior before the experiment to explain away part of the noise in their behavior during it. At Bing, they reported variance reduction of about 50%, which is roughly equivalent to running the test with twice as many users. How much it helps depends on how strongly pre-experiment behavior predicts the outcome, so it works best for metrics with stable user-level patterns. Most commercial experimentation platforms offer some form of it.</p>
+<h2>Measuring AI tools for your own team</h2>
+<p>If the question is "is this coding assistant (or writing tool, or analysis agent) making my team more productive," the same principles apply, with a few specific suggestions:</p>
+<ul>
+<li><strong>Don't rely on surveys alone.</strong> METR's developers believed they were 20% faster while measuring 19% slower. Surveys tell you about satisfaction and adoption, which matter, but not about speed.</li>
+<li><strong>Randomize at the task level where you can.</strong> A small version of METR's design works: for a few weeks, randomly mark a share of tickets as AI-allowed or AI-off, and compare time to completion.</li>
+<li><strong>Measure quality alongside speed.</strong> Track rework, defects found after merge, or review comments per change. Faster output that needs more fixing isn't a productivity gain.</li>
+<li><strong>Expect selection problems.</strong> If people can choose which tasks get the AI treatment, they'll pick the ones where it helps. That's sensible behavior, but it means the measured gain only applies to those tasks.</li>
+<li><strong>Look at it over time.</strong> Proficiency with these tools grows. A one-month snapshot can understate or overstate the steady state.</li>
+</ul>
+<h2>A pre-launch checklist</h2>
+<p>Before you start an experiment on an AI feature, you should be able to answer yes to each of these.</p>
+<ol>
+<li>We wrote down the decision this test will drive, including the ship threshold.</li>
+<li>The primary metric measures user outcomes, not activity.</li>
+<li>We have at least one quality guardrail and one cost or latency guardrail.</li>
+<li>We calculated the sample size for a realistic effect and the test will run long enough to reach it.</li>
+<li>We'll look at the effect by days since exposure to check for novelty or learning.</li>
+<li>The model version and prompt are pinned and logged for the duration of the test.</li>
+<li>Every request and response is logged so we can inspect failures.</li>
+<li>Our offline eval was run multiple times per case and we know its run-to-run variation.</li>
+<li>We know what we'll do if the result is flat.</li>
+</ol>
+<p>The last one matters more than it looks. A flat result on a feature that everyone is excited about is the most common outcome, and the most useful one to be ready for.</p>
+<h2>A note on where this comes from</h2>
+<p>I've spent 13 years in data science, including running more than 200 experiments on how people search for homes at Realtor.com and building an LLM-based natural language data tool there. The problems above are the ones I'd check for first.</p>
+<h2>Sources</h2>
+<ul>
+<li>METR, "Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity," July 10, 2025. <a target="_blank" rel="noopener" href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/">https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/</a></li>
+<li>METR, "We are Changing our Developer Productivity Experiment Design," February 24, 2026. <a target="_blank" rel="noopener" href="https://metr.org/blog/2026-02-24-uplift-update/">https://metr.org/blog/2026-02-24-uplift-update/</a></li>
+<li>Horace He and Thinking Machines Lab, "Defeating Nondeterminism in LLM Inference," September 10, 2025. <a target="_blank" rel="noopener" href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/</a></li>
+<li>Kohavi, Tang and Xu, <em>Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing</em>, Cambridge University Press, 2020. <a target="_blank" rel="noopener" href="https://experimentguide.com/">https://experimentguide.com/</a></li>
+<li>Kohavi et al., A/B testing encyclopedia chapter (2023), on the one-third success rate at Microsoft. <a target="_blank" rel="noopener" href="https://exp-platform.com/Documents/2023-03-11EncyclopeiaMLDSABTestingFinal.pdf">https://exp-platform.com/Documents/2023-03-11EncyclopeiaMLDSABTestingFinal.pdf</a></li>
+<li>Bing Search Quality Insights, "Large Scale Experimentation at Bing," August 2013. <a target="_blank" rel="noopener" href="https://blogs.bing.com/search-quality-insights/2013/08/08/large-scale-experimentation-at-bing">https://blogs.bing.com/search-quality-insights/2013/08/08/large-scale-experimentation-at-bing</a></li>
+<li>Deng, Xu, Kohavi and Walker, "Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data," WSDM 2013. <a target="_blank" rel="noopener" href="https://exp-platform.com/cuped/">https://exp-platform.com/cuped/</a></li>
+</ul>
+  </div>
+  <div class="art-end">
+    <p>Questions or corrections? <a href="https://www.linkedin.com/in/saurabh-kurjekar">Message me on LinkedIn</a>.</p>
+    <p><a href="/writing/">&larr; All writing</a></p>
+  </div>
+</article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-l">© 2026 Saurabh Kurjekar · San Francisco, CA</div>
+      <div class="foot-links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="https://www.linkedin.com/in/saurabh-kurjekar">LinkedIn</a>
+      </div>
+    </div>
+    <p class="disclaimer">Views expressed here are my own and do not represent those of my employer. Figures are taken from the sources listed with each article and were checked against them on the date shown.</p>
+  </div>
+</footer>
+</body>
+</html>
